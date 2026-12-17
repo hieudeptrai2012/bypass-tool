@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bypass Tool - AI Link Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <div class="w-full max-w-2xl bg-slate-900/80 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl backdrop-blur">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center font-bold text-slate-950 text-lg">
+          B
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white">Bypass Tool</h1>
+          <p class="text-xs text-slate-400">AI Link Analyzer & Redirect Checker</p>
+        </div>
+      </div>
+      <span class="px-3 py-1 text-xs font-medium rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        GitHub Pages Ready
+      </span>
+    </div>
+
+    <!-- Input Box -->
+    <div class="space-y-4">
+      <div>
+        <label for="urlInput" class="block text-sm font-medium text-slate-300 mb-2">
+          Nhập đường dẫn cần kiểm tra
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="urlInput"
+            type="url"
+            placeholder="https://example.com/short-link"
+            class="flex-1 px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+          />
+          <button
+            id="analyzeBtn"
+            onclick="analyzeLink()"
+            class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold transition cursor-pointer shadow-lg shadow-indigo-600/20"
+          >
+            Phân tích AI
+          </button>
+        </div>
+      </div>
+
+      <!-- Status / Loading -->
+      <div id="statusBox" class="hidden p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-300 flex items-center gap-3">
+        <div class="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+        <span id="statusText">Đang phân tích cấu trúc liên kết...</span>
+      </div>
+
+      <!-- Result Box -->
+      <div id="resultBox" class="hidden p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Kết quả phân tích</span>
+          <span id="badgeType" class="text-xs px-2.5 py-0.5 rounded bg-slate-800 text-slate-300">URL Hợp lệ</span>
+        </div>
+
+        <div class="text-sm space-y-1.5 text-slate-300">
+          <p><span class="text-slate-500">Tên miền:</span> <span id="resDomain" class="font-medium text-white"></span></p>
+          <p><span class="text-slate-500">Giao thức:</span> <span id="resProtocol" class="font-medium text-emerald-400"></span></p>
+          <p><span class="text-slate-500">Đường dẫn gốc (làm sạch tham số tracking):</span></p>
+        </div>
+
+        <div class="flex items-center gap-2 bg-slate-900 p-3 rounded-lg border border-slate-800">
+          <input id="cleanUrl" type="text" readonly class="flex-1 bg-transparent text-cyan-400 text-sm focus:outline-none" />
+          <button onclick="copyResult()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white rounded-md transition cursor-pointer">
+            Sao chép
+          </button>
+          <a id="openLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-md transition">
+            Mở link
+          </a>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="pt-4 border-t border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-medium text-slate-400">Lịch sử gần đây</h2>
+          <button onclick="clearHistory()" class="text-xs text-slate-500 hover:text-rose-400 transition cursor-pointer">Xóa lịch sử</button>
+        </div>
+        <ul id="historyList" class="space-y-2 text-xs text-slate-400">
+          <li class="italic text-slate-600">Chưa có liên kết nào được phân tích.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-8 pt-4 border-t border-slate-800/60 text-center text-xs text-slate-500">
+      © 2026 <strong class="text-slate-300">Bypass Tool</strong> — Triển khai miễn phí trên GitHub Pages.
+    </div>
+  </div>
+
+  <script>
+    const trackingParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'ref'];
+
+    function analyzeLink() {
+      const input = document.getElementById('urlInput').value.trim();
+      const statusBox = document.getElementById('statusBox');
+      const resultBox = document.getElementById('resultBox');
+
+      if (!input) {
+        alert('Vui lòng nhập một đường dẫn URL.');
+        return;
+      }
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(input.startsWith('http') ? input : 'https://' + input);
+      } catch (e) {
+        alert('Đường dẫn không hợp lệ. Vui lòng kiểm tra lại.');
+        return;
+      }
+
+      resultBox.classList.add('hidden');
+      statusBox.classList.remove('hidden');
+
+      setTimeout(() => {
+        statusBox.classList.add('hidden');
+
+        // Làm sạch các tham số theo dõi (tracking params)
+        trackingParams.forEach(param => parsedUrl.searchParams.delete(param));
+        const cleaned = parsedUrl.toString();
+
+        document.getElementById('resDomain').textContent = parsedUrl.hostname;
+        document.getElementById('resProtocol').textContent = parsedUrl.protocol.replace(':', '').toUpperCase();
+        document.getElementById('cleanUrl').value = cleaned;
+        document.getElementById('openLink').href = cleaned;
+
+        resultBox.classList.remove('hidden');
+        saveHistory(cleaned);
+      }, 600);
+    }
+
+    function copyResult() {
+      const cleanUrl = document.getElementById('cleanUrl');
+      cleanUrl.select();
+      navigator.clipboard.writeText(cleanUrl.value);
+      alert('Đã sao chép đường dẫn!');
+    }
+
+    function saveHistory(url) {
+      let history = JSON.parse(localStorage.getItem('bypass_tool_history') || '[]');
+      history = [url, ...history.filter(item => item !== url)].slice(0, 5);
+      localStorage.setItem('bypass_tool_history', JSON.stringify(history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const history = JSON.parse(localStorage.getItem('bypass_tool_history') || '[]');
+      if (history.length === 0) {
+        list.innerHTML = '<li class="italic text-slate-600">Chưa có liên kết nào được phân tích.</li>';
+        return;
+      }
+      list.innerHTML = history.map(item => `
+        <li class="flex items-center justify-between bg-slate-950/60 px-3 py-2 rounded-lg border border-slate-800/80">
+          <span class="truncate mr-2 text-slate-300">${item}</span>
+          <a href="${item}" target="_blank" class="text-indigo-400 hover:underline shrink-0">Mở</a>
+        </li>
+      `).join('');
+    }
+
+    function clearHistory() {
+      localStorage.removeItem('bypass_tool_history');
+      renderHistory();
+    }
+
+    renderHistory();
+  </script>
+</body>
+</html>
